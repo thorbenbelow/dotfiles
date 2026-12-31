@@ -13,7 +13,7 @@ STOW_PACKAGES=(
     git
     nvim
     zsh
-    ghostty
+    rex
 )
 
 # --- Helper Functions ---
@@ -233,7 +233,7 @@ stow_dotfiles() {
 
     for pkg in "${STOW_PACKAGES[@]}"; do
         local target_dir
-        if [[ "$pkg" == "nvim" ]] || [[ "$pkg" == "ghostty" ]]; then
+        if [[ "$pkg" == "nvim" ]] || [[ "$pkg" == "rex" ]]; then
             target_dir="$HOME/.config/$pkg"
             mkdir -p "$target_dir"
         else
