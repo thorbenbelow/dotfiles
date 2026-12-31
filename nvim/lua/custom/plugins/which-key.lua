@@ -8,6 +8,7 @@ return { -- Useful plugin to show you pending keybinds.
 		require("which-key").add({
 			{ "<leader>c", group = "[C]ode" },
 			{ "<leader>d", group = "[D]ocument" },
+			{ "<leader>m", group = "[M]ermaid" },
 			{ "<leader>r", group = "[R]ename" },
 			{ "<leader>s", group = "[S]earch" },
 			{ "<leader>w", group = "[W]orkspace" },
