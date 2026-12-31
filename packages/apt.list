@@ -4,3 +4,9 @@ curl
 zsh
 neovim
 passwd
+gnupg
+ripgrep
+fzf
+zoxide
+build-essential
+unzip

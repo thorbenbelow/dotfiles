@@ -24,9 +24,9 @@ cd ~/.dotfiles
 The `bootstrap.sh` script is idempotent and can be run safely multiple times. It will:
 
 -   **Install Dependencies:**
-    -   On macOS, it installs [Homebrew](https://brew.sh/) if not present, then installs packages like `git`, `stow`, and `neovim`.
-    -   On Linux, it uses `apt` to install necessary packages.
--   **Symlink Dotfiles:** Uses `stow` to symlink the configuration files for `git`, `nvim`, `zsh`, etc., into your home directory.
+    -   On macOS, it installs [Homebrew](https://brew.sh/) if not present, then installs packages from `packages/brew.list`.
+    -   On Linux, it installs packages via `apt`, `dnf`, `pacman`, or `apk`.
+-   **Symlink Dotfiles:** Uses `stow` to symlink the configuration files for `git`, `nvim`, `zsh`, `rex`, and `agy` into your home directory.
 -   **Set up Zsh:**
     -   Installs [Oh My Zsh](https://ohmyz.sh/).
     -   Installs the `zsh-autosuggestions` and `zsh-syntax-highlighting` plugins.

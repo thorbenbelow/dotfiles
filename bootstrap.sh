@@ -14,6 +14,7 @@ STOW_PACKAGES=(
     nvim
     zsh
     rex
+    agy
 )
 
 # --- Helper Functions ---
@@ -39,120 +40,41 @@ run_as_root() {
 read_packages_from_file() {
     local file_path="$1"
     if [[ -f "$file_path" ]]; then
-        grep -vE '^\s*(#|$)' "$file_path"
+        grep -vE '^\s*(#|$)' "$file_path" || true
     fi
 }
 
-# Get the absolute normalized path of a file, resolving symlinks safely.
-get_abs_path() {
-    local target="$1"
-    if [[ -L "$target" ]]; then
-        local link_val
-        link_val=$(readlink "$target") || return 1
-        if [[ "$link_val" != /* ]]; then
-            local parent_dir
-            parent_dir=$(dirname "$target")
-            local resolved_dir
-            resolved_dir=$(cd "$parent_dir" && cd "$(dirname "$link_val")" &>/dev/null && pwd) || return 1
-            echo "$resolved_dir/$(basename "$link_val")"
-        else
-            echo "$link_val"
-        fi
-    else
-        local parent_dir
-        parent_dir=$(dirname "$target")
-        if [[ -d "$parent_dir" ]]; then
-            local resolved_parent
-            resolved_parent=$(cd "$parent_dir" &>/dev/null && pwd) || return 1
-            echo "$resolved_parent/$(basename "$target")"
-        else
-            echo "$target"
-        fi
-    fi
-}
-
-# Check if a relative path is already stowed because one of its parent directories is symlinked.
-is_already_stowed_by_parent() {
-    local pkg_dir="$1"
-    local target_dir="$2"
-    local rel_path="$3"
-    
-    local IFS='/'
-    read -ra parts <<< "$rel_path"
-    unset IFS
-    
-    local current_rel=""
-    local num_parts=${#parts[@]}
-    for ((i=0; i < num_parts - 1; i++)); do
-        if [[ -z "$current_rel" ]]; then
-            current_rel="${parts[i]}"
-        else
-            current_rel="$current_rel/${parts[i]}"
-        fi
-        
-        local dest_parent="$target_dir/$current_rel"
-        if [[ -L "$dest_parent" ]]; then
-            local src_parent="$pkg_dir/$current_rel"
-            local abs_src
-            abs_src=$(get_abs_path "$src_parent") || continue
-            local abs_dest
-            abs_dest=$(get_abs_path "$dest_parent") || continue
-            if [[ "$abs_src" == "$abs_dest" ]]; then
-                return 0
-            fi
-        fi
-    done
-    
-    return 1
-}
-
-# Resolve conflicts at target destination before stowing
+# Resolve conflicts at target destination before stowing.
 resolve_conflicts() {
-    local pkg_dir="$1"
-    local target_dir="$2"
-    
-    if [[ ! -d "$pkg_dir" ]]; then
-        return 0
-    fi
-    
-    (
-        cd "$pkg_dir"
-        find . -mindepth 1 | while IFS= read -r rel_path; do
-            # Strip leading './'
-            rel_path="${rel_path#./}"
-            
-            # If a parent directory of this path is already a correct symlink to dotfiles,
-            # we skip this path entirely (as it is already stowed as part of that parent).
-            if is_already_stowed_by_parent "$pkg_dir" "$target_dir" "$rel_path"; then
+    local src_dir="$1"
+    local dest_dir="$2"
+    [[ -d "$src_dir" ]] || return 0
+
+    local src_item name dest_item
+    for src_item in "$src_dir"/* "$src_dir"/.*; do
+        [[ -e "$src_item" || -L "$src_item" ]] || continue
+        name="${src_item##*/}"
+        [[ "$name" == "." || "$name" == ".." ]] && continue
+        dest_item="$dest_dir/$name"
+
+        if [[ -L "$dest_item" ]]; then
+            local abs_dest abs_src
+            abs_dest="$(readlink -f "$dest_item" 2>/dev/null || true)"
+            abs_src="$(readlink -f "$src_item" 2>/dev/null || true)"
+            if [[ -n "$abs_src" && "$abs_dest" == "$abs_src" ]]; then
                 continue
             fi
-            
-            local src_item="$pkg_dir/$rel_path"
-            local dest_item="$target_dir/$rel_path"
-            
-            if [[ -e "$dest_item" || -L "$dest_item" ]]; then
-                if [[ -L "$dest_item" ]]; then
-                    local abs_src
-                    abs_src=$(get_abs_path "$src_item") || continue
-                    local abs_dest
-                    abs_dest=$(get_abs_path "$dest_item") || continue
-                    if [[ "$abs_src" == "$abs_dest" ]]; then
-                        continue
-                    fi
-                    local backup="${dest_item}.backup-$(date +%Y%m%d%H%M%S)"
-                    msg "Backing up conflicting symlink: $dest_item -> $backup"
-                    mv "$dest_item" "$backup"
-                elif [[ -d "$dest_item" && -d "$src_item" ]]; then
-                    # No conflict; both are directories, so stow will merge/descend.
-                    continue
-                else
-                    local backup="${dest_item}.backup-$(date +%Y%m%d%H%M%S)"
-                    msg "Backing up conflicting file/directory: $dest_item -> $backup"
-                    mv "$dest_item" "$backup"
-                fi
-            fi
-        done
-    )
+            local backup="${dest_item}.backup-$(date +%Y%m%d%H%M%S)"
+            msg "Backing up conflicting symlink: $dest_item -> $backup"
+            mv "$dest_item" "$backup"
+        elif [[ -d "$dest_item" && -d "$src_item" ]]; then
+            resolve_conflicts "$src_item" "$dest_item"
+        elif [[ -e "$dest_item" ]]; then
+            local backup="${dest_item}.backup-$(date +%Y%m%d%H%M%S)"
+            msg "Backing up conflicting file/directory: $dest_item -> $backup"
+            mv "$dest_item" "$backup"
+        fi
+    done
 }
 
 # --- Main Logic ---
@@ -205,7 +127,7 @@ install_dependencies() {
         fi
 
         local brew_list_path="$DOTFILES_DIR/packages/brew.list"
-        local brew_packages=(git stow curl zsh nvim)
+        local brew_packages=(git stow curl zsh neovim)
         if [[ -f "$brew_list_path" ]]; then
             brew_packages=()
             while IFS= read -r line; do
@@ -233,9 +155,14 @@ stow_dotfiles() {
 
     for pkg in "${STOW_PACKAGES[@]}"; do
         local target_dir
+        local stow_args=(-R)
         if [[ "$pkg" == "nvim" ]] || [[ "$pkg" == "rex" ]]; then
             target_dir="$HOME/.config/$pkg"
             mkdir -p "$target_dir"
+        elif [[ "$pkg" == "agy" ]]; then
+            target_dir="$HOME/.gemini"
+            mkdir -p "$target_dir"
+            stow_args+=(--no-folding)
         else
             target_dir="$HOME"
         fi
@@ -244,7 +171,7 @@ stow_dotfiles() {
         resolve_conflicts "$DOTFILES_DIR/$pkg" "$target_dir"
 
         msg "Stowing $pkg..."
-        stow -R -t "$target_dir" "$pkg"
+        stow "${stow_args[@]}" -t "$target_dir" "$pkg"
     done
 }
 
@@ -258,8 +185,8 @@ setup_zsh() {
     # Install Oh My Zsh if not already installed
     if [[ ! -d "$HOME/.oh-my-zsh" ]]; then
         msg "Installing Oh My Zsh..."
-        # By setting RUNZSH=no, we prevent the installer from starting a new zsh shell
-        RUNZSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+        # RUNZSH=no prevents starting a new shell; KEEP_ZSHRC=yes preserves our stowed ~/.zshrc
+        RUNZSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
     else
         msg "Oh My Zsh is already installed."
     fi
@@ -311,6 +238,6 @@ setup_zsh() {
 
 # --- Main Execution ---
 install_dependencies
-setup_zsh
 stow_dotfiles
+setup_zsh
 msg "Bootstrap complete! Please restart your terminal."
