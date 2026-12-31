@@ -1,6 +1,7 @@
 return { -- Highlight, edit, and navigate code
 	"nvim-treesitter/nvim-treesitter",
 	branch = "main",
+	lazy = false,
 	build = ":TSUpdate",
 	config = function()
 		-- [[ Configure Treesitter ]] See `:help nvim-treesitter`
@@ -8,7 +9,32 @@ return { -- Highlight, edit, and navigate code
 		ts.setup({})
 
 		-- Define desired parsers to ensure they are installed
-		local parsers = { "bash", "c", "html", "lua", "markdown", "vim", "vimdoc" }
+		local parsers = {
+			"bash",
+			"c",
+			"dockerfile",
+			"go",
+			"gomod",
+			"gosum",
+			"gotmpl",
+			"gowork",
+			"hcl",
+			"html",
+			"javascript",
+			"json",
+			"lua",
+			"markdown",
+			"markdown_inline",
+			"python",
+			"rust",
+			"templ",
+			"terraform",
+			"tsx",
+			"typescript",
+			"vim",
+			"vimdoc",
+			"yaml",
+		}
 		for _, parser in ipairs(parsers) do
 			ts.install(parser)
 		end

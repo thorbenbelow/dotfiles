@@ -11,7 +11,7 @@ return { -- Useful plugin to show you pending keybinds.
 			{ "<leader>m", group = "[M]ermaid" },
 			{ "<leader>r", group = "[R]ename" },
 			{ "<leader>s", group = "[S]earch" },
-			{ "<leader>w", group = "[W]orkspace" },
+			{ "<leader>x", group = "Diagnostics (Trouble)" },
 		})
 	end,
 }

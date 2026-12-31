@@ -1,19 +1,15 @@
 return {
-  'nvim-tree/nvim-tree.lua',
-  version = '*',
-  lazy = false,
-  dependencies = {
-    'nvim-tree/nvim-web-devicons',
-  },
-  config = function()
-    require('nvim-tree').setup {
-      hijack_netrw = false,
-      disable_netrw = false,
-    }
-
-    -- Keymap to toggle nvim-tree
-    vim.keymap.set('n', '<leader>t', ':NvimTreeToggle<CR>', {
-      desc = 'Toggle file explorer',
-    })
-  end,
+	"nvim-tree/nvim-tree.lua",
+	version = "*",
+	cmd = { "NvimTreeToggle", "NvimTreeOpen", "NvimTreeFocus" },
+	keys = {
+		{ "<leader>t", "<cmd>NvimTreeToggle<cr>", desc = "Toggle file explorer" },
+	},
+	dependencies = {
+		"nvim-tree/nvim-web-devicons",
+	},
+	opts = {
+		hijack_netrw = false,
+		disable_netrw = false,
+	},
 }

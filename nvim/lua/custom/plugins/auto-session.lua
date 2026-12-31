@@ -1,9 +1,9 @@
 return {
 	"rmagatti/auto-session",
-	config = function()
-		require("auto-session").setup({
-			log_level = "error",
-			auto_session_suppress_dirs = { "~/", "~/Projects", "~/Downloads", "/" },
-		})
-	end,
+	lazy = false,
+	opts = {
+		log_level = "error",
+		suppressed_dirs = { "~/", "~/Projects", "~/Downloads", "/" },
+		bypass_save_filetypes = { "snacks_dashboard" },
+	},
 }

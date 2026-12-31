@@ -17,7 +17,6 @@ return { -- Fuzzy Finder (files, lsp, etc)
 			end,
 		},
 		{ "nvim-telescope/telescope-ui-select.nvim" },
-		{ "nvim-telescope/telescope-file-browser.nvim" },
 		{ "nvim-telescope/telescope-frecency.nvim" },
 		{ "kkharji/sqlite.lua" },
 
@@ -62,17 +61,12 @@ return { -- Fuzzy Finder (files, lsp, etc)
 				["ui-select"] = {
 					require("telescope.themes").get_dropdown(),
 				},
-				file_browser = {
-					theme = "ivy",
-					hijack_netrw = false,
-				},
 			},
 		})
 
 		-- Enable telescope extensions, if they are installed
 		pcall(require("telescope").load_extension, "fzf")
 		pcall(require("telescope").load_extension, "ui-select")
-		pcall(require("telescope").load_extension, "file_browser")
 		pcall(require("telescope").load_extension, "frecency")
 
 		-- See `:help telescope.builtin`
@@ -83,12 +77,6 @@ return { -- Fuzzy Finder (files, lsp, etc)
 			"<leader>ff",
 			"<cmd>Telescope frecency<cr>",
 			{ desc = "[F]ind [F]recency" }
-		)
-		vim.keymap.set(
-			"n",
-			"<leader>fb",
-			require("telescope").extensions.file_browser.file_browser,
-			{ desc = "[F]ile [B]rowser" }
 		)
 		vim.keymap.set("n", "<leader>sh", builtin.help_tags, { desc = "[S]earch [H]elp" })
 		vim.keymap.set("n", "<leader>sk", builtin.keymaps, { desc = "[S]earch [K]eymaps" })
