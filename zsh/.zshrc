@@ -71,17 +71,19 @@ export GOPATH="$HOME/go"
 export GOBIN="$HOME/go/bin"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 
-# Optimize JAVA_HOME detection (macOS only, cached to avoid executing the helper)
+# Optimize JAVA_HOME detection (macOS only, cached and invalidated when JVM dirs change)
 if [[ "$OSTYPE" = darwin* && -x /usr/libexec/java_home ]]; then
   JAVA_HOME_CACHE="$ZSH_CACHE_DIR/java_home"
-  if [[ ! -f "$JAVA_HOME_CACHE" || /usr/libexec/java_home -nt "$JAVA_HOME_CACHE" ]]; then
+  if [[ ! -f "$JAVA_HOME_CACHE" \
+     || ( -d /Library/Java/JavaVirtualMachines && /Library/Java/JavaVirtualMachines -nt "$JAVA_HOME_CACHE" ) \
+     || ( -d "$HOME/Library/Java/JavaVirtualMachines" && "$HOME/Library/Java/JavaVirtualMachines" -nt "$JAVA_HOME_CACHE" ) ]]; then
     mkdir -p "${JAVA_HOME_CACHE:h}"
-    /usr/libexec/java_home > "$JAVA_HOME_CACHE" 2>/dev/null
+    /usr/libexec/java_home > "$JAVA_HOME_CACHE" 2>/dev/null || : > "$JAVA_HOME_CACHE"
   fi
-  export JAVA_HOME="$(< "$JAVA_HOME_CACHE")"
+  [[ -s "$JAVA_HOME_CACHE" ]] && export JAVA_HOME="$(< "$JAVA_HOME_CACHE")"
 fi
 
-export GPG_TTY=$(tty 2>/dev/null || echo "")
+export GPG_TTY=$TTY
 
 # PATH Configuration
 export PATH="$PATH:$GOBIN"
@@ -157,7 +159,9 @@ fi
 # Kubectl
 if command -v kubectl &> /dev/null; then
   alias k="kubectl"
-  alias ks="kubectl get secret -o go-template='\'{{range $k,$v := .data}}{{printf \"%s: \" $k}}{{if not $v}}{{$v}}{{else}}{{$v | base64decode}}{{end}}{{\"\n\"}}{{end}}'"
+  ks() {
+    kubectl get secret "$@" -o go-template='{{range $k,$v := .data}}{{printf "%s: " $k}}{{if not $v}}{{$v}}{{else}}{{$v | base64decode}}{{end}}{{"\n"}}{{end}}'
+  }
   alias kustom="kubectl apply -k"
 fi
 
@@ -174,14 +178,24 @@ fi
 # Asynchronously cache completions for faster shell startup
 cache_completion() {
   local cmd="$1"
+  local bin="${commands[$cmd]}"
+  [[ -z "$bin" ]] && return
   local file="$ZSH_CACHE_DIR/completions/_$cmd"
-  if command -v "$cmd" &>/dev/null && [[ ! -f "$file" ]]; then
-    (
-      case "$cmd" in
-        npm) (echo "#compdef npm"; npm completion) > "$file" 2>/dev/null &! ;;
-        *) "$cmd" completion zsh > "$file" 2>/dev/null &! ;;
-      esac
-    ) &!
+  if [[ ! -s "$file" || "$bin" -nt "$file" ]]; then
+    {
+      local tmp="$file.tmp.$$"
+      if [[ "$cmd" == "npm" ]]; then
+        echo "#compdef npm" > "$tmp" && "$bin" completion >> "$tmp" 2>/dev/null
+      else
+        "$bin" completion zsh > "$tmp" 2>/dev/null
+      fi
+      if [[ $? -eq 0 && -s "$tmp" ]]; then
+        mv -f "$tmp" "$file"
+        [[ -n "$ZSH_COMPDUMP" ]] && rm -f "$ZSH_COMPDUMP" "${ZSH_COMPDUMP}.zwc"
+      else
+        rm -f "$tmp"
+      fi
+    } &!
   fi
 }
 
